@@ -846,6 +846,8 @@ button{cursor:pointer}
   <div class="j-top">
     <button class="btn j-salir" id="j-salir" type="button" aria-label="Salir a las misiones">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4L5 12l12 8z" fill="currentColor"/></svg>Misiones</button>
+    <button class="btn j-salir" id="j-atras" type="button" aria-label="Volver al paso anterior" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Atrás</button>
     <div class="j-prog" id="j-prog">
       <span class="j-prog-n" id="j-prog-n">0/6</span>
       <div class="j-barra"><div class="j-fill" id="j-prog-fill"></div><div class="j-seg" id="j-prog-seg"></div></div>
@@ -970,7 +972,7 @@ var MISION_1 = {
       { p:"mateo", e:"triste", x:"¡Hola, {name}! ¿Viste lo que nos pasó con mi celular?" },
       { p:"mateo", e:"explica", x:"¿Estuviste atento a nuestra historia?" },
       { p:"mateo", e:"pulgar", x:"Vamos a comprobarlo." } ] },
-    { t:"act", tipo:"kahoot", punto:1, codigo:"MARCONOMICO", titulo:"¿Estuviste atento a la historia?", texto:"Responde el reto de Kahoot. Escribe tu nombre y apellido. Al terminar, Kahoot te dará un código secreto: escríbelo aquí para continuar.", url:"https://kahoot.it/challenge/06796135?challenge-id=0ee471bb-1a01-4f50-a830-dce57078a55a_1794100120255" },
+    { t:"act", tipo:"kahoot", punto:1, codigo:"MARCONOMICO", titulo:"¿Estuviste atento a la historia?", texto:"Responde el reto de Kahoot. Escribe tu nombre y apellido. Al terminar, Kahoot te dará un código secreto: escríbelo aquí para continuar.", url:"https://kahoot.it/challenge/07646186?challenge-id=0ee471bb-1a01-4f50-a830-dce57078a55a_1796596237495" },
     { t:"dialogo", fondo:"aula", escena:["mateo","emily"], lineas:[
       { p:"mateo", e:"preocupado", x:"¿Qué hago? ¿Cómo sé cuál es la mejor opción?" },
       { p:"mateo", e:"celular", x:"Necesito solucionar lo de mi celular… pero también quiero uno nuevo." },
@@ -1372,7 +1374,7 @@ var IMG_ESTUDIANTES = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
     }catch(e){}
   }
   function registrar(evento, mision, detalle, extra){
-    if(!REGISTRO.url || !nombre) return;
+    if(!REGISTRO.url || !nombre || nombre === "Visitante") return;
     var d = { clave:REGISTRO.clave, t:new Date().toISOString(), nombre:nombre, curso:curso, parte:"Enlace Misión 1",
               mision:mision || "", evento:evento, detalle:detalle || "", hojas:totalHojas(), id:idDisp };
     if(extra) for(var k in extra) d[k] = extra[k];
@@ -1657,6 +1659,7 @@ var IMG_ESTUDIANTES = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
       $("juego").className = "pantalla paso-" + paso.t;
       ({ portada:pPortada, personajes:pPersonajes, tarjeta:pTarjeta, narrativa:pNarrativa, quiz:pQuiz, reto:pReto, pitch:pPitch, dialogo:pDialogo, act:pAct, rutas:pRutas, insignia:pInsignia })[paso.t](paso, cont);
       pintarProgreso();
+      $("j-atras").hidden = i <= 1;
     }
     function sig(){ var p = M.pasos[est.i]; if(p.punto && p.t !== "rutas") ganarPunto(p.punto); if(est.i < M.pasos.length-1) ir(est.i + 1); }
 
@@ -2248,7 +2251,15 @@ var IMG_ESTUDIANTES = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
     function pendiente(m){ var e = cargarEst(m); return e.i > 1 && !e.ok; }
 
     $("j-salir").addEventListener("click", salir);
-    return { abrir:abrir, pendiente:pendiente };
+    $("j-atras").addEventListener("click", function(){ if(est && est.i > 1) ir(est.i - 1); });
+    function abrirEn(m, clave){
+      M = m; est = cargarEst(m); if(est.ok){ est = { i:0, puntos:est.puntos, abiertos:{}, ruta:null, ok:false }; }
+      var k = -1;
+      m.pasos.forEach(function(p, i){ if(k < 0 && (clave === "mision" ? /^(rutas|reto|pitch)$/.test(p.t) : p.punto === clave)) k = i; });
+      if(k < 0) k = 1;
+      mostrar("juego"); $("j-titulo").textContent = tituloM(); ir(k);
+    }
+    return { abrir:abrir, abrirEn:abrirEn, pendiente:pendiente };
   })();
 
 
@@ -2537,6 +2548,16 @@ var IMG_ESTUDIANTES = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
   $("btn-intro").addEventListener("click", abrirPreparate);
   $("btn-cambiar").addEventListener("click", function(){ mostrar("portada"); setTimeout(function(){ input.focus(); input.select(); }, 50); });
   $("btn-vertical").addEventListener("click", function(){ document.body.classList.add("vertical-ok"); });
+
+  /* Enlace directo a un reto: misionN.html#reto5, #mision o index.html#m2-reto5 */
+  (function(){
+    var h = decodeURIComponent(location.hash).match(/^#(?:m([1-4])-)?(?:reto(\d)|(mision))$/i);
+    if(!h) return;
+    var n = h[1] ? +h[1] : (PARTE.length === 1 ? PARTE[0] : 0), mj = n && MISIONES_JUEGO[n-1];
+    if(!mj) return;
+    nombre = leer("rams_nombre") || "Visitante"; pintarSaludo();
+    Motor.abrirEn(mj, h[3] ? "mision" : +h[2]);
+  })();
 })();
 
 </script>
